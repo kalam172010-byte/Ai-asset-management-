@@ -2,9 +2,13 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -12,9 +16,9 @@ permissions:
 
 jobs:
   build-android:
-    name: Build & Test Debug APK
+    name: Build Debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -25,17 +29,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses and install platform
+      - name: Configure Android SDK licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "platforms;android-37" "build-tools;36.0.0" || true
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/cmdline-tools" ]; then
+            SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            fi
+          fi
 
       - name: Prepare debug keystore
         run: |
@@ -53,29 +57,12 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Ensure Gradle wrapper is executable
+      - name: Verify Gradle wrapper and build
         run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-          fi
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace --no-daemon
 
-      - name: Run unit tests
-        run: |
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
-          else
-            gradle :app:testDebugUnitTest --stacktrace --no-daemon
-          fi
-
-      - name: Assemble debug APK
-        run: |
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleDebug --stacktrace --no-daemon
-          else
-            gradle :app:assembleDebug --stacktrace --no-daemon
-          fi
-
-      - name: Upload debug APK artifact
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: carepulse-ai-debug-apk
@@ -84,7 +71,7 @@ jobs:
           retention-days: 14
 
   test-firestore-rules:
-    name: Test Firestore Security Rules
+    name: Test Firestore Rules
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -103,15 +90,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Firebase CLI and rules test runner
+      - name: Install Firebase CLI and rules unit testing
         run: |
           npm install -g firebase-tools
           mkdir -p /tmp/rules-runner
-          npm --prefix /tmp/rules-runner install --no-save @firebase/rules-unit-testing
+          echo '{"name":"rules-runner","private":true}' > /tmp/rules-runner/package.json
+          npm --prefix /tmp/rules-runner install --no-package-lock @firebase/rules-unit-testing
 
-      - name: Run Firestore emulator security rules tests
+      - name: Run Firestore rules tests
         run: |
-          NODE_PATH=/tmp/rules-runner/node_modules firebase emulators:exec \
+          export NODE_PATH="/tmp/rules-runner/node_modules"
+          firebase emulators:exec \
             --only firestore \
             --project demo-no-project \
-            'FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js'
+            "node --test firestore.test.js"
