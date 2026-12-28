@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Hospital appointment booked via AI Voice Receptionist, SIP Trunk, or manual entry with audit trail fields.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "appointmentId": { "type": "string", "description": "Human-readable booking code (e.g. APT-1798354830347-3482)." },
+        "sessionId": { "type": "string", "description": "Call or bridge session identifier (e.g. cell-0de8bb0807)." },
+        "patientName": { "type": "string", "description": "Patient full name." },
+        "patientAge": { "type": "integer", "description": "Patient age in years." },
+        "phoneNumber": { "type": "string", "description": "10-digit or formatted contact phone number." },
+        "phoneDigitStyle": { "type": "string", "description": "Digit script style (en or ta)." },
+        "thirdParty": { "type": "boolean", "description": "True if booked on behalf of someone else." },
+        "hospital": { "type": "string", "description": "Target hospital or clinic name." },
+        "reasonForConsultation": { "type": "string", "description": "Chief complaint or reason for visit." },
+        "status": {
+          "type": "string",
+          "enum": ["booked", "rescheduled", "cancelled"],
+          "description": "Current appointment status."
+        },
+        "bookingSource": { "type": "string", "description": "Origin channel (voice_ai, sip_trunk, manual)." },
+        "appointmentDate": { "type": "string", "description": "Scheduled date in YYYY-MM-DD format." },
+        "previousAppointmentDate": { "type": "string", "description": "Prior date if rescheduled." },
+        "requestedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "appointmentId",
+        "sessionId",
+        "patientName",
+        "patientAge",
+        "phoneNumber",
+        "phoneDigitStyle",
+        "thirdParty",
+        "hospital",
+        "reasonForConsultation",
+        "status",
+        "bookingSource",
+        "appointmentDate",
+        "requestedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CallLogEntry": {
+      "title": "CallLogEntry",
+      "description": "Single SIP/Bridge state event or conversation transcript turn.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "sessionId": { "type": "string", "description": "Call session identifier." },
+        "sender": {
+          "type": "string",
+          "enum": ["bridge", "caller", "ai"],
+          "description": "Origin of the log entry."
+        },
+        "stateTag": { "type": "string", "description": "Bridge/AI state tag such as SPEAKING or AUTO_ATTENDING." },
+        "message": { "type": "string", "description": "Transcript or diagnostic message text." },
+        "timestampLabel": { "type": "string", "description": "Display time label HH:mm:ss." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "sessionId", "sender", "stateTag", "message", "timestampLabel", "createdAt"]
+    },
+    "BridgeConfig": {
+      "title": "BridgeConfig",
+      "description": "Per-user AI receptionist and SIP/Bluetooth audio routing configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "hospitalName": { "type": "string", "description": "Configured hospital display title." },
+        "persona": { "type": "string", "description": "AI role persona (e.g. RECEPTIONIST)." },
+        "languageMode": {
+          "type": "string",
+          "enum": ["tanglish", "tamil", "english"],
+          "description": "Preferred conversation language mode."
+        },
+        "sipPort": { "type": "integer", "description": "SIP Trunk UDP port (1024-65535)." },
+        "bluetoothHfpEnabled": { "type": "boolean", "description": "Route audio over Bluetooth HFP digital bridge." },
+        "speakerFallbackEnabled": { "type": "boolean", "description": "Fallback to speakerphone when Bluetooth HFP is off." },
+        "autoAnswerEnabled": { "type": "boolean", "description": "Auto-attend incoming calls in bridge mode." },
+        "hospitalHours": { "type": "string", "description": "Operating hours communicated by the AI receptionist." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "hospitalName",
+        "persona",
+        "languageMode",
+        "sipPort",
+        "bluetoothHfpEnabled",
+        "speakerFallbackEnabled",
+        "autoAnswerEnabled",
+        "hospitalHours",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/appointments/{docId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "User-scoped hospital appointment records with audit trail."
+    },
+    "/users/{userId}/callLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CallLogEntry" },
+      "description": "User-scoped live SIP/Bridge event and transcript logs."
+    },
+    "/users/{userId}/bridgeConfig/{configId}": {
+      "schema": { "$ref": "#/entities/BridgeConfig" },
+      "description": "User-scoped AI voice bridge and SIP trunk settings."
+    }
+  }
+}

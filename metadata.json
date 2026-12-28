@@ -1,0 +1,6 @@
+{
+  "name": "CarePulse AI",
+  "description": "AI voice receptionist, SIP/Bluetooth HFP audio bridge, live call transcript log, and hospital appointment audit dashboard supporting Tamil, Tanglish, and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

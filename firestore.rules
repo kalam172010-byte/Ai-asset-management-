@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidAppointment(data, userId) {
+      return data.userId == userId &&
+        data.appointmentId is string && data.appointmentId.size() >= 4 && data.appointmentId.size() <= 64 &&
+        data.sessionId is string && data.sessionId.size() >= 2 && data.sessionId.size() <= 64 &&
+        data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 100 &&
+        data.patientAge is int && data.patientAge >= 0 && data.patientAge <= 130 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 24 &&
+        data.phoneDigitStyle is string && data.phoneDigitStyle in ['en', 'ta'] &&
+        data.thirdParty is bool &&
+        data.hospital is string && data.hospital.size() >= 1 && data.hospital.size() <= 120 &&
+        data.reasonForConsultation is string && data.reasonForConsultation.size() >= 1 && data.reasonForConsultation.size() <= 300 &&
+        data.status is string && data.status in ['booked', 'rescheduled', 'cancelled'] &&
+        data.bookingSource is string && data.bookingSource in ['voice_ai', 'sip_trunk', 'manual'] &&
+        data.appointmentDate is string && data.appointmentDate.size() >= 8 && data.appointmentDate.size() <= 20 &&
+        (!('previousAppointmentDate' in data) || (data.previousAppointmentDate is string && data.previousAppointmentDate.size() >= 8 && data.previousAppointmentDate.size() <= 20)) &&
+        data.requestedAt is timestamp && data.requestedAt <= request.time &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCallLog(data, userId) {
+      return data.userId == userId &&
+        data.sessionId is string && data.sessionId.size() >= 2 && data.sessionId.size() <= 64 &&
+        data.sender is string && data.sender in ['bridge', 'caller', 'ai'] &&
+        data.stateTag is string && data.stateTag.size() <= 48 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.timestampLabel is string && data.timestampLabel.size() <= 24 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidBridgeConfig(data, userId) {
+      return data.userId == userId &&
+        data.hospitalName is string && data.hospitalName.size() >= 1 && data.hospitalName.size() <= 120 &&
+        data.persona is string && data.persona.size() >= 1 && data.persona.size() <= 40 &&
+        data.languageMode is string && data.languageMode in ['tanglish', 'tamil', 'english'] &&
+        data.sipPort is int && data.sipPort >= 1024 && data.sipPort <= 65535 &&
+        data.bluetoothHfpEnabled is bool &&
+        data.speakerFallbackEnabled is bool &&
+        data.autoAnswerEnabled is bool &&
+        data.hospitalHours is string && data.hospitalHours.size() >= 1 && data.hospitalHours.size() <= 80 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/appointments/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(docId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(docId) &&
+        incoming().keys().hasAll([
+          'userId', 'appointmentId', 'sessionId', 'patientName', 'patientAge',
+          'phoneNumber', 'phoneDigitStyle', 'thirdParty', 'hospital',
+          'reasonForConsultation', 'status', 'bookingSource', 'appointmentDate',
+          'requestedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'appointmentId', 'sessionId', 'patientName', 'patientAge',
+          'phoneNumber', 'phoneDigitStyle', 'thirdParty', 'hospital',
+          'reasonForConsultation', 'status', 'bookingSource', 'appointmentDate',
+          'previousAppointmentDate', 'requestedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAppointment(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(docId) &&
+        isValidAppointment(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().appointmentId == existing().appointmentId &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().requestedAt == existing().requestedAt &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status != 'cancelled' &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'appointmentDate', 'previousAppointmentDate', 'updatedAt']) &&
+            incoming().status == 'rescheduled'
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            incoming().status == 'cancelled'
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['patientName', 'patientAge', 'phoneNumber', 'reasonForConsultation', 'hospital', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/callLogs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        incoming().keys().hasAll([
+          'userId', 'sessionId', 'sender', 'stateTag', 'message', 'timestampLabel', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'sessionId', 'sender', 'stateTag', 'message', 'timestampLabel', 'createdAt'
+        ]) &&
+        isValidCallLog(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/bridgeConfig/{configId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(configId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(configId) &&
+        incoming().keys().hasAll([
+          'userId', 'hospitalName', 'persona', 'languageMode', 'sipPort',
+          'bluetoothHfpEnabled', 'speakerFallbackEnabled', 'autoAnswerEnabled',
+          'hospitalHours', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'hospitalName', 'persona', 'languageMode', 'sipPort',
+          'bluetoothHfpEnabled', 'speakerFallbackEnabled', 'autoAnswerEnabled',
+          'hospitalHours', 'updatedAt'
+        ]) &&
+        isValidBridgeConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(configId) &&
+        isValidBridgeConfig(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'hospitalName', 'persona', 'languageMode', 'sipPort',
+          'bluetoothHfpEnabled', 'speakerFallbackEnabled', 'autoAnswerEnabled',
+          'hospitalHours', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(configId);
+    }
+  }
+}
