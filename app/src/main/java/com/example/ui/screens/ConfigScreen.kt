@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Button
@@ -29,7 +26,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -45,9 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.BridgeConfig
 import com.example.data.LanguageMode
 import com.example.ui.BridgeRuntimeState
@@ -57,7 +51,6 @@ import com.example.ui.theme.ElectricViolet
 import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurfaceElevated
-import com.example.ui.theme.RoseError
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
@@ -65,12 +58,9 @@ import com.example.ui.theme.TextTertiary
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConfigScreen(
-    userEmail: String?,
-    userDisplayName: String?,
     config: BridgeConfig,
     runtime: BridgeRuntimeState,
     onSaveConfig: ((BridgeConfig) -> BridgeConfig) -> Unit,
-    onSignOut: () -> Unit,
 ) {
     var hospitalName by remember(config.hospitalName) { mutableStateOf(config.hospitalName) }
     var hospitalHours by remember(config.hospitalHours) { mutableStateOf(config.hospitalHours) }
@@ -273,49 +263,6 @@ fun ConfigScreen(
                 DiagRow("Active Route", runtime.bluetoothStatus.activeAudioRoute)
                 DiagRow("SIP Trunk", if (runtime.isSipTrunkRunning) runtime.sipSocketLabel else "Stopped")
                 DiagRow("AI Engine", "Firebase AI Logic • Gemini 4 Hydrogen")
-            }
-        }
-
-        item {
-            BridgeCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountCircle,
-                        contentDescription = null,
-                        tint = ElectricViolet,
-                        modifier = Modifier.size(38.dp),
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = userDisplayName?.takeIf { it.isNotBlank() } ?: "CarePulse Operator",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                        )
-                        Text(
-                            text = userEmail ?: "Signed in with Google",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                OutlinedButton(
-                    onClick = onSignOut,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("sign_out_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, RoseError.copy(alpha = 0.6f)),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = RoseError, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.sign_out), color = RoseError)
-                }
             }
         }
     }

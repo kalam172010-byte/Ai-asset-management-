@@ -91,7 +91,6 @@ import com.example.ui.theme.RoseError
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
-import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -611,9 +610,9 @@ private fun AppointmentDetailSheet(
         appointment.previousAppointmentDate?.let {
             AuditKeyValueRow("previous_appointment_date", it)
         }
-        AuditKeyValueRow("requested_at", formatTimestamp(appointment.requestedAt))
-        AuditKeyValueRow("created_at", formatTimestamp(appointment.createdAt))
-        AuditKeyValueRow("updated_at", formatTimestamp(appointment.updatedAt))
+        AuditKeyValueRow("requested_at", formatTimestamp(appointment.requestedAtMs))
+        AuditKeyValueRow("created_at", formatTimestamp(appointment.createdAtMs))
+        AuditKeyValueRow("updated_at", formatTimestamp(appointment.updatedAtMs))
 
         Spacer(modifier = Modifier.height(20.dp))
         if (!isCancelled) {
@@ -844,7 +843,7 @@ private fun RescheduleDialog(
     )
 }
 
-private fun formatTimestamp(ts: Timestamp?): String {
-    if (ts == null) return "pending…"
-    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(ts.toDate())
+private fun formatTimestamp(epochMs: Long): String {
+    if (epochMs <= 0L) return "pending…"
+    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(epochMs))
 }

@@ -1,11 +1,10 @@
 <resources>
     <string name="app_name">CarePulse AI</string>
-    <string name="auth_subtitle">Tamil, Tanglish &amp; English AI Voice Receptionist, SIP Trunk Bridge &amp; Hospital Appointment Audit Trail.</string>
-    <string name="sign_in_with_google">Sign in with Google</string>
     <string name="nav_bridge">Bridge</string>
     <string name="nav_logs">Live Log</string>
     <string name="nav_appointments">CarePulse</string>
     <string name="nav_settings">Config</string>
+    <string name="nav_manual">Manual</string>
     <string name="sip_section_title">3. SIP Trunk &amp; Audio Routing</string>
     <string name="sip_section_desc">Run this Android phone as a SIP Trunk (UDP + G.711 PCMU/RTP) or Cellular SIM to AI gateway.</string>
     <string name="sip_port_label">SIP Trunk UDP Port</string>
@@ -23,13 +22,12 @@
     <string name="send_phrase_hint">Send Tamil / Tanglish text phrase</string>
     <string name="send_btn">Send</string>
     <string name="appointments_title">Appointments &amp; Audit Trail</string>
-    <string name="appointments_subtitle">CarePulse Ops • Cloud Firestore Live</string>
+    <string name="appointments_subtitle">CarePulse Ops • Local Audit Trail</string>
     <string name="search_appointments_hint">Search ID, name, phone, session, reason…</string>
     <string name="empty_appointments_title">No appointments recorded yet</string>
     <string name="empty_appointments_desc">Start a live call in the Bridge tab to let the AI receptionist book an appointment automatically, or add one manually.</string>
     <string name="empty_logs_title">Bridge log is clear</string>
     <string name="empty_logs_desc">Start the SIP Trunk or tap Test AI Voice Bridge to see live call events and Tamil/Tanglish transcripts.</string>
-    <string name="sign_out">Sign out</string>
     <string name="cd_app_logo">CarePulse AI logo</string>
     <string name="cd_mic_toggle">Toggle voice microphone input</string>
     <string name="cd_tts_toggle">Toggle spoken AI voice output</string>

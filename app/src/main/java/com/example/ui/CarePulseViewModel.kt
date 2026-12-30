@@ -18,7 +18,6 @@ import com.example.data.LogSender
 import com.example.data.VoiceAiEngine
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,12 +78,8 @@ class CarePulseViewModel(
         repository.observeAppointments()
             .map<List<Appointment>, DataUiState<List<Appointment>>> { DataUiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                emit(DataUiState.Error(rootError.message ?: "Failed to load appointments."))
+                if (error is CancellationException) throw error
+                emit(DataUiState.Error(error.message ?: "Failed to load appointments."))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -96,12 +91,8 @@ class CarePulseViewModel(
         repository.observeCallLogs()
             .map<List<CallLogEntry>, DataUiState<List<CallLogEntry>>> { DataUiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                emit(DataUiState.Error(rootError.message ?: "Failed to load call logs."))
+                if (error is CancellationException) throw error
+                emit(DataUiState.Error(error.message ?: "Failed to load call logs."))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -112,10 +103,7 @@ class CarePulseViewModel(
     val bridgeConfigState: StateFlow<BridgeConfig> =
         repository.observeBridgeConfig()
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
+                if (error is CancellationException) throw error
                 Log.w(TAG, "Bridge config observe fallback", error)
                 emit(BridgeConfig())
             }
@@ -167,7 +155,7 @@ class CarePulseViewModel(
                     it.copy(lastError = result.exceptionOrNull()?.message ?: "Failed to save configuration.")
                 }
             } else {
-                _runtime.update { it.copy(bannerMessage = "Bridge configuration synced to cloud") }
+                _runtime.update { it.copy(bannerMessage = "Bridge configuration saved") }
             }
         }
     }
@@ -553,10 +541,9 @@ class CarePulseViewModel(
 
     fun clearLogs() {
         val current = (callLogsState.value as? DataUiState.Success)?.data.orEmpty()
-        val ids = current.map { it.id }
-        if (ids.isEmpty()) return
+        if (current.isEmpty()) return
         viewModelScope.launch {
-            val res = repository.clearCallLogs(ids)
+            val res = repository.clearCallLogs()
             if (res.isFailure) {
                 _runtime.update {
                     it.copy(lastError = res.exceptionOrNull()?.message ?: "Failed to clear logs.")
@@ -635,13 +622,6 @@ class CarePulseViewModel(
         }
     }
 
-    fun cleanupBeforeSignOut() {
-        activeCallJob?.cancel()
-        audioBridge.stopSpeaking()
-        audioBridge.stopListening()
-        sipSocket?.close()
-        sipSocket = null
-    }
 
     override fun onCleared() {
         super.onCleared()

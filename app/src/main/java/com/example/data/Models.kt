@@ -1,10 +1,7 @@
 package com.example.data
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 
 enum class AppointmentStatus(val wireValue: String, val label: String) {
     BOOKED("booked", "Booked"),
@@ -49,11 +46,9 @@ enum class CallState(val label: String) {
     DISCONNECTED("DISCONNECTED"),
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "appointments")
 data class Appointment(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val appointmentId: String = "",
     val sessionId: String = "",
     val patientName: String = "",
@@ -67,35 +62,31 @@ data class Appointment(
     val bookingSource: String = "voice_ai",
     val appointmentDate: String = "",
     val previousAppointmentDate: String? = null,
-    @ServerTimestamp val requestedAt: Timestamp? = null,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val requestedAtMs: Long = 0L,
+    val createdAtMs: Long = 0L,
+    val updatedAtMs: Long = 0L,
 ) {
     val parsedStatus: AppointmentStatus
         get() = AppointmentStatus.fromWire(status)
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "call_logs")
 data class CallLogEntry(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val sessionId: String = "",
     val sender: String = LogSender.BRIDGE.wireValue,
     val stateTag: String = "",
     val message: String = "",
     val timestampLabel: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
+    val createdAtMs: Long = 0L,
 ) {
     val parsedSender: LogSender
         get() = LogSender.fromWire(sender)
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "bridge_config")
 data class BridgeConfig(
-    @DocumentId val id: String = "default",
-    val userId: String = "",
+    @PrimaryKey val id: String = "default",
     val hospitalName: String = "Ragul Multi Speciality Hospital",
     val persona: String = "RECEPTIONIST",
     val languageMode: String = LanguageMode.TANGLISH.wireValue,
@@ -104,7 +95,7 @@ data class BridgeConfig(
     val speakerFallbackEnabled: Boolean = false,
     val autoAnswerEnabled: Boolean = true,
     val hospitalHours: String = "8:00 AM - 9:00 PM",
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val updatedAtMs: Long = 0L,
 ) {
     val parsedLanguageMode: LanguageMode
         get() = LanguageMode.fromWire(languageMode)

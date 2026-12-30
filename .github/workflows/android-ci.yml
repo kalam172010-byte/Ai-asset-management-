@@ -2,13 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
-      - master
   pull_request:
-    branches:
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
@@ -30,28 +24,67 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK 37.0 & licenses
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Set up Android SDK 37 & licenses
         run: |
           set -e
-          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
-            echo "ERROR: Android SDK not found on runner"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_DIR" ]; then
+            echo "ERROR: Android SDK directory not found at $SDK_DIR"
             exit 1
+          fi
+          if [ ! -w "$SDK_DIR" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_DIR" || true
           fi
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
-          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -r | head -n 1 || true)"
+          fi
           if [ -z "$SDKMANAGER" ]; then
             echo "ERROR: sdkmanager not found in $SDK_DIR/cmdline-tools"
             exit 1
           fi
 
-          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" > /dev/null 2>&1 || true
 
-          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
-            ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
+          PLAT_FOUND="$(ls -d "$SDK_DIR/platforms"/android-37* 2>/dev/null | head -n 1 || true)"
+          BT_FOUND="$(ls -d "$SDK_DIR/build-tools"/37* 2>/dev/null | head -n 1 || true)"
+
+          if [ -z "$PLAT_FOUND" ] || [ -z "$BT_FOUND" ]; then
+            if ! yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-37.0" "build-tools;37.0.0"; then
+              echo "Trying fallback SDK lookup (including preview channel) for API 37..."
+              PLAT_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --list --channel=3 2>/dev/null | grep -oE 'platforms;android-37(\.[0-9]+)?' | head -n 1 || true)"
+              BT_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --list --channel=3 2>/dev/null | grep -oE 'build-tools;37\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?' | head -n 1 || true)"
+              if [ -n "$PLAT_PKG" ]; then
+                yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel=3 "$PLAT_PKG"
+              fi
+              if [ -n "$BT_PKG" ]; then
+                yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel=3 "$BT_PKG"
+              fi
+            fi
+          fi
+
+          PLAT_FOUND="$(ls -d "$SDK_DIR/platforms"/android-37* 2>/dev/null | head -n 1 || true)"
+          if [ -z "$PLAT_FOUND" ]; then
+            echo "ERROR: Android 37 platform failed to install. Available platforms:"
+            ls -la "$SDK_DIR/platforms" || true
+            exit 1
+          fi
+
+          if [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -s "$PLAT_FOUND" "$SDK_DIR/platforms/android-37"
+          fi
+          if [ ! -e "$SDK_DIR/platforms/android-37.0" ]; then
+            ln -s "$PLAT_FOUND" "$SDK_DIR/platforms/android-37.0"
           fi
 
           ls -la "$SDK_DIR/platforms"
@@ -60,9 +93,10 @@ jobs:
       - name: Prepare debug keystore
         run: |
           set -e
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+          if [ ! -s debug.keystore ] && [ -s debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -78,8 +112,19 @@ jobs:
       - name: Build Debug APK
         run: |
           set -e
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+          GRADLE_ARGS=(
+            :app:assembleDebug
+            --stacktrace
+            --no-daemon
+            --no-configuration-cache
+            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          )
+          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            ./gradlew "${GRADLE_ARGS[@]}"
+          else
+            gradle "${GRADLE_ARGS[@]}"
+          fi
 
       - name: Verify APK output
         run: |
